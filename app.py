@@ -860,7 +860,7 @@ TABLES = {
 }
 
 BETTING_SEC = 12
-PLAYING_SEC_BACC = 22
+PLAYING_SEC_BACC = 28   # 바카라 카드 공개 시간 (조금 느리게)
 PLAYING_SEC_DT = 12
 RESULT_SEC = 5
 
