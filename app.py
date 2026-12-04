@@ -443,52 +443,51 @@ def ensure_user_columns(cursor, conn=None):
     with _SCHEMA_LOCK:
         if _SCHEMA_READY:
             return
-    # 비밀번호 해시(pbkdf2)가 100자 초과 → 컬럼 확장
-    try:
-        cursor.execute("ALTER TABLE users ALTER COLUMN password TYPE VARCHAR(255)")
-    except Exception:
+        # 비밀번호 해시(pbkdf2)가 100자 초과 → 컬럼 확장
         try:
-            conn and conn.rollback()
-        except Exception:
-            pass
-        try:
-            cursor.execute("ALTER TABLE users ALTER COLUMN password TYPE TEXT")
+            cursor.execute("ALTER TABLE users ALTER COLUMN password TYPE VARCHAR(255)")
         except Exception:
             try:
                 conn and conn.rollback()
             except Exception:
                 pass
-    cols = [
-        ("display_name", "VARCHAR(50) DEFAULT ''"),
-        ("total_profit", "BIGINT DEFAULT 0"),
-        ("last_seen", "DOUBLE PRECISION DEFAULT 0"),
-        ("suspended", "BOOLEAN DEFAULT FALSE"),
-        ("profile_title", "VARCHAR(40) DEFAULT ''"),
-        ("daily_loss", "BIGINT DEFAULT 0"),
-        ("daily_loss_date", "VARCHAR(20) DEFAULT ''"),
-        ("self_excluded", "BOOLEAN DEFAULT FALSE"),
-        ("season_points", "BIGINT DEFAULT 0"),
-        ("mission_data", "TEXT DEFAULT '{}'"),
-        ("last_recovery", "VARCHAR(20) DEFAULT ''"),
-    ]
-    for col, typedef in cols:
-        try:
-            cursor.execute(f"ALTER TABLE users ADD COLUMN IF NOT EXISTS {col} {typedef}")
-        except Exception:
             try:
-                cursor.execute(f"ALTER TABLE users ADD COLUMN {col} {typedef}")
+                cursor.execute("ALTER TABLE users ALTER COLUMN password TYPE TEXT")
             except Exception:
-                pass
-    if conn is not None:
-        try:
-            conn.commit()
-        except Exception:
+                try:
+                    conn and conn.rollback()
+                except Exception:
+                    pass
+        cols = [
+            ("display_name", "VARCHAR(50) DEFAULT ''"),
+            ("total_profit", "BIGINT DEFAULT 0"),
+            ("last_seen", "DOUBLE PRECISION DEFAULT 0"),
+            ("suspended", "BOOLEAN DEFAULT FALSE"),
+            ("profile_title", "VARCHAR(40) DEFAULT ''"),
+            ("daily_loss", "BIGINT DEFAULT 0"),
+            ("daily_loss_date", "VARCHAR(20) DEFAULT ''"),
+            ("self_excluded", "BOOLEAN DEFAULT FALSE"),
+            ("season_points", "BIGINT DEFAULT 0"),
+            ("mission_data", "TEXT DEFAULT '{}'"),
+            ("last_recovery", "VARCHAR(20) DEFAULT ''"),
+        ]
+        for col, typedef in cols:
             try:
-                conn.rollback()
+                cursor.execute(f"ALTER TABLE users ADD COLUMN IF NOT EXISTS {col} {typedef}")
             except Exception:
-                pass
-
-    _SCHEMA_READY = True
+                try:
+                    cursor.execute(f"ALTER TABLE users ADD COLUMN {col} {typedef}")
+                except Exception:
+                    pass
+        if conn is not None:
+            try:
+                conn.commit()
+            except Exception:
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
+        _SCHEMA_READY = True
 
 
 # 커넥션 풀 — 매 요청 connect() 비용(Render 지연 주범) 제거
@@ -1142,9 +1141,15 @@ def register():
 @app.route("/api/login", methods=["POST"])
 def login():
     try:
-        data = request.json or {}
-        username = data.get("username", "").strip()
-        password = data.get("password", "").strip()
+        data = request.get_json(silent=True) or {}
+        if not data and request.data:
+            try:
+                import json as _json
+                data = _json.loads(request.data.decode("utf-8") or "{}")
+            except Exception:
+                data = {}
+        username = (data.get("username") or "").strip()
+        password = (data.get("password") or "").strip()
 
         if not username or not password:
             return jsonify({"error": "아이디와 비밀번호를 모두 입력해주세요."}), 400
@@ -1635,7 +1640,7 @@ def admin_edit_user():
         auth_admin, err = require_admin()
         if err:
             return err
-        data = request.json or {}
+        data = request.get_json(silent=True) or {}
         username = data.get("username")
         new_cash = data.get("cash")
         new_game_cash = data.get("game_cash", None)
@@ -1695,7 +1700,7 @@ def admin_delete_user():
         auth_admin, err = require_admin()
         if err:
             return err
-        data = request.json or {}
+        data = request.get_json(silent=True) or {}
         username = data.get("username")
         if not username:
             return jsonify({"error": "username required"}), 400
@@ -1722,7 +1727,7 @@ def admin_send_notice():
         auth_admin, err = require_admin()
         if err:
             return err
-        data = request.json or {}
+        data = request.get_json(silent=True) or {}
 
         message = (data.get("message") or "").strip()
         if not message:
@@ -1740,6 +1745,16 @@ def admin_send_notice():
 
 
 @app.route("/api/notice", methods=["GET"])
+def get_notice():
+    """최신 공지 조회 (프론트 15초 폴링)"""
+    if not CURRENT_NOTICE.get("id"):
+        return jsonify({"id": "", "message": ""})
+    return jsonify({
+        "id": CURRENT_NOTICE["id"],
+        "message": CURRENT_NOTICE["message"],
+        "created_at": CURRENT_NOTICE.get("created_at", 0),
+        "important": bool(CURRENT_NOTICE.get("important")),
+    })
 
 
 @app.route("/api/patch", methods=["GET"])
@@ -1791,18 +1806,6 @@ def admin_set_patch():
         return jsonify({"error": str(e)}), 500
 
 
-def get_notice():
-    """최신 공지 조회 (프론트 15초 폴링)"""
-    if not CURRENT_NOTICE.get("id"):
-        return jsonify({"id": "", "message": ""})
-    return jsonify({
-        "id": CURRENT_NOTICE["id"],
-        "message": CURRENT_NOTICE["message"],
-        "created_at": CURRENT_NOTICE.get("created_at", 0),
-        "important": bool(CURRENT_NOTICE.get("important")),
-    })
-
-
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -1811,7 +1814,7 @@ def index():
 @app.route("/api/delete_account", methods=["POST"])
 def delete_account():
     try:
-        data = request.json or {}
+        data = request.get_json(silent=True) or {}
         username = (data.get("username") or "").strip()
         password = (data.get("password") or "").strip()
         if not username or not password:
@@ -2085,7 +2088,7 @@ def messages_send():
         auth_user, err = require_user()
         if err:
             return err
-        data = request.json or {}
+        data = request.get_json(silent=True) or {}
         from_user = (data.get("from_user") or auth_user or "").strip()
         to_user = (data.get("to_user") or "").strip()
         body = (data.get("body") or "").strip()
@@ -2289,7 +2292,7 @@ def attendance_check():
         auth_user, err = require_user()
         if err:
             return err
-        data = request.json or {}
+        data = request.get_json(silent=True) or {}
         username = (data.get("username") or auth_user or "").strip()
         if not username:
             return jsonify({"error": "로그인이 필요합니다."}), 400
@@ -2344,7 +2347,7 @@ def admin_bulk_pay():
         auth_admin, err = require_admin()
         if err:
             return err
-        data = request.json or {}
+        data = request.get_json(silent=True) or {}
         try:
             amount = int(data.get("amount", 0))
         except (TypeError, ValueError):
@@ -2389,7 +2392,7 @@ def admin_force_reload():
         auth_admin, err = require_admin()
         if err:
             return err
-        data = request.json or {}
+        data = request.get_json(silent=True) or {}
         msg = (data.get("message") or "서버가 갱신되었습니다. 잠시 후 새로고침됩니다.").strip()
         FORCE_RELOAD = {"id": int(FORCE_RELOAD.get("id", 0)) + 1, "message": msg}
         return jsonify({"success": True, **FORCE_RELOAD})
@@ -2417,7 +2420,7 @@ def admin_set_difficulty():
         auth_admin, err = require_admin()
         if err:
             return err
-        data = request.json or {}
+        data = request.get_json(silent=True) or {}
         mode = (data.get("mode") or "").strip().lower()
         if mode not in DIFFICULTY_PRESETS:
             return jsonify({"error": "mode must be easy|normal|hard"}), 400
@@ -2441,7 +2444,7 @@ def admin_rename():
         auth_admin, err = require_admin()
         if err:
             return err
-        data = request.json or {}
+        data = request.get_json(silent=True) or {}
         username = (data.get("username") or "").strip()
         new_name = (data.get("display_name") or data.get("name") or "").strip()
         if not username:
@@ -2474,7 +2477,7 @@ def admin_suspend():
         auth_admin, err = require_admin()
         if err:
             return err
-        data = request.json or {}
+        data = request.get_json(silent=True) or {}
         username = (data.get("username") or "").strip()
         suspend = bool(data.get("suspend", True))
         if not username:
@@ -2518,7 +2521,7 @@ def admin_suspend():
 def change_name():
     """이름 변경 — 일시정지 계정도 해제됨"""
     try:
-        data = request.json or {}
+        data = request.get_json(silent=True) or {}
         username = (data.get("username") or "").strip()
         password = (data.get("password") or "").strip()
         new_name = (data.get("display_name") or data.get("name") or "").strip()
@@ -2565,7 +2568,7 @@ def change_name():
 @app.route("/api/heartbeat", methods=["POST"])
 def heartbeat():
     try:
-        data = request.json or {}
+        data = request.get_json(silent=True) or {}
         username = (data.get("username") or "").strip()
         if not username:
             return jsonify({"error": "username required"}), 400
@@ -2636,7 +2639,7 @@ def admin_set_user_assets():
         auth_admin, err = require_admin()
         if err:
             return err
-        data = request.json or {}
+        data = request.get_json(silent=True) or {}
         username = (data.get("username") or "").strip()
         if not username:
             return jsonify({"error": "username required"}), 400
@@ -2679,7 +2682,7 @@ def admin_set_user_rolling():
         auth_admin, err = require_admin()
         if err:
             return err
-        data = request.json or {}
+        data = request.get_json(silent=True) or {}
         username = (data.get("username") or "").strip()
         if not username:
             return jsonify({"error": "username required"}), 400
@@ -2728,7 +2731,7 @@ def admin_bulk_set_assets():
         auth_admin, err = require_admin()
         if err:
             return err
-        data = request.json or {}
+        data = request.get_json(silent=True) or {}
         try:
             cash = int(data.get("cash", 0))
         except (TypeError, ValueError):
@@ -3086,7 +3089,7 @@ def recovery_status():
         if not row:
             return jsonify({"error": "유저 없음"}), 404
         bank, game, last = int(row[0] or 0), int(row[1] or 0), (row[2] or "")
-        today = time.strftime("%Y-%m-%d")
+        today = kst_today()
         broke = (game <= 0 and bank <= RECOVERY_BANK_MAX)
         claimed_today = (str(last) == today)
         can_claim = bool(broke and (not claimed_today))
@@ -3115,7 +3118,7 @@ def recovery_claim():
         auth_user = auth_user or (data.get("username") or "").strip()
         if not auth_user:
             return jsonify({"error": "로그인이 필요합니다"}), 401
-        today = time.strftime("%Y-%m-%d")
+        today = kst_today()
         conn = get_db_connection()
         cursor = conn.cursor()
         try:
