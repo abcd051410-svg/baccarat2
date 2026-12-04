@@ -5,10 +5,26 @@ import secrets
 import hashlib
 from datetime import datetime, timezone, timedelta
 import psycopg2
+from psycopg2 import OperationalError, InterfaceError
 from flask import Flask, jsonify, render_template, request
 
 app = Flask(__name__)
 app.config["JSON_SORT_KEYS"] = False
+
+
+def _friendly_db_error(e):
+    """DB 연결/쿼리 오류를 사용자 친화적 메시지로 변환"""
+    msg = str(e) or ""
+    low = msg.lower()
+    if "enotfound" in low or "tenant/user" in low or "not found" in low:
+        return "데이터베이스에 연결할 수 없습니다. Supabase 프로젝트가 일시정지(Paused) 상태인지 확인해주세요."
+    if "timeout" in low or "timed out" in low:
+        return "데이터베이스 응답이 지연되고 있습니다. 잠시 후 다시 시도해주세요."
+    if "password authentication failed" in low or "authentication failed" in low:
+        return "데이터베이스 인증에 실패했습니다. DATABASE_URL을 확인해주세요."
+    if "connection" in low and ("refused" in low or "failed" in low):
+        return "데이터베이스 서버에 연결할 수 없습니다. 잠시 후 다시 시도해주세요."
+    return f"서버 통신 오류: {msg[:180]}"
 
 
 @app.after_request
@@ -1251,9 +1267,12 @@ def login():
             "token": issue_token(username),
             "is_admin": username == ADMIN_USER,
         })
+    except (OperationalError, InterfaceError) as e:
+        print(f"Login DB error: {e}")
+        return jsonify({"error": _friendly_db_error(e)}), 503
     except Exception as e:
         print(f"Login error: {e}")
-        return jsonify({"error": f"서버 통신 오류: {str(e)}"}), 500
+        return jsonify({"error": _friendly_db_error(e)}), 500
 
 
 @app.route("/api/update", methods=["POST"])
@@ -2621,8 +2640,10 @@ def health():
             "force_reload_id": FORCE_RELOAD.get("id", 0),
             "notice_id": CURRENT_NOTICE.get("id") or "",
         })
+    except (OperationalError, InterfaceError) as e:
+        return jsonify({"status": "error", "error": _friendly_db_error(e)}), 503
     except Exception as e:
-        return jsonify({"status": "error", "error": str(e)}), 500
+        return jsonify({"status": "error", "error": _friendly_db_error(e)}), 500
 
 
 
@@ -4225,6 +4246,9 @@ def APP_ERROR_HANDLER(e):
     except Exception:
         pass
     print(f"UNHANDLED: {e}")
+    # DB 연결 관련 오류는 더 친절한 메시지
+    if isinstance(e, (OperationalError, InterfaceError)):
+        return jsonify({"error": _friendly_db_error(e)}), 503
     return jsonify({"error": "서버 내부 오류", "detail": str(e)[:200]}), 500
 
 
