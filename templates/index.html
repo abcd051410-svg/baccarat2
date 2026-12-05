@@ -7,7 +7,7 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-tap-highlight-color:transparent}
 html,body{width:100%;height:100%;overflow:hidden;background:#0a0610;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-.screen{width:100%;height:100%;height:100dvh;height:100svh;display:none;flex-direction:column;justify-content:space-between;position:relative;padding:calc(env(safe-area-inset-top,0px)+12px) 10px calc(env(safe-area-inset-bottom,0px)+10px) 10px;background:radial-gradient(ellipse at 50% 0%,#4a1530 0%,#1a0814 45%,#08040c 100%);box-sizing:border-box}
+.screen{width:100%;height:100%;height:100dvh;height:100svh;display:none;flex-direction:column;justify-content:space-between;position:relative;padding:calc(env(safe-area-inset-top,0px)+12px) 6px calc(env(safe-area-inset-bottom,0px)+10px) 6px;background:radial-gradient(ellipse at 50% 0%,#4a1530 0%,#1a0814 45%,#08040c 100%);box-sizing:border-box}
 .screen.active{display:flex}
 .login-overlay,.admin-modal-overlay,.notice-overlay,.disclaimer-overlay{position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:13000;display:flex;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(6px)}
 .login-card,.admin-card,.notice-card,.disclaimer-card{background:linear-gradient(165deg,#1e0c18,#120810);border:1.5px solid rgba(255,215,0,.45);border-radius:16px;padding:22px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:12px;box-shadow:0 0 40px rgba(255,215,0,.12),0 20px 50px rgba(0,0,0,.6);text-align:center}
@@ -40,7 +40,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0a0610;color:#fff;f
 .menu-btn{flex-shrink:0;margin-top:2px}
 /* 모바일 브라우저 주소창에 가리지 않도록 상단 여유 */
 @media (max-width:600px){
-  .screen{padding-top:max(16px, calc(env(safe-area-inset-top, 0px) + 14px)) !important;padding-left:10px !important;padding-right:10px !important}
+  .screen{padding-top:max(16px, calc(env(safe-area-inset-top, 0px) + 14px)) !important;padding-left:4px !important;padding-right:4px !important}
   #screen-lobby .header-bar{margin-bottom:4px}
   .lobby-container{padding-left:0;padding-right:0}
 }
@@ -358,7 +358,7 @@ img,svg,canvas,video{max-width:100%;height:auto}
 .lobby-hero{text-align:center;padding:8px 12px 4px}
 .lobby-hero h1{font-size:1.35rem;letter-spacing:.04em;margin:0 0 4px;background:linear-gradient(90deg,#ffe08a,#ffd700,#c9a227);-webkit-background-clip:text;background-clip:text;color:transparent}
 .lobby-hero p{margin:0;color:#9ca3af;font-size:.78rem}
-.lobby-container{gap:10px;padding:8px 10px 16px;justify-content:flex-start}
+.lobby-container{gap:10px;padding:8px 4px 16px;justify-content:flex-start;width:100%;box-sizing:border-box}
 .lobby-card{border-radius:14px;padding:14px 12px;border:1px solid rgba(255,215,0,.22);background:linear-gradient(135deg,rgba(255,255,255,.08),rgba(255,255,255,.02));backdrop-filter:blur(6px)}
 .lobby-card:active{transform:scale(.98)}
 .lobby-title{font-size:1rem}
@@ -446,7 +446,7 @@ img,svg,canvas,video{max-width:100%;height:auto}
 
 
 /* breathe UI */
-.lobby-container{gap:14px!important;padding:12px 10px 24px!important;justify-content:flex-start!important}
+.lobby-container{gap:12px!important;padding:10px 4px 20px!important;justify-content:flex-start!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important}
 .lobby-card{padding:14px 12px!important;min-height:56px}
 .lobby-hero{padding:18px 12px 8px!important}
 .lobby-hero h1{font-size:1.35rem!important;letter-spacing:1px}
@@ -461,7 +461,7 @@ img,svg,canvas,video{max-width:100%;height:auto}
 html,body{height:100%;overflow:hidden;margin:0}
 .screen{position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden;background:#0a0610}
 .screen.active{display:flex}
-.lobby-container{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px 12px 20px!important;gap:10px!important}
+.lobby-container{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px 4px 20px!important;gap:10px!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important}
 .lobby-card{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px!important}
 .header-bar{flex-shrink:0}
 .control-bar{flex-shrink:0}
@@ -1052,6 +1052,10 @@ async function authFetch(url, options) {
   const headers = Object.assign({}, options.headers || {});
   if (authToken) {
     headers["X-Auth-Token"] = authToken;
+    // GET 요청에도 token 쿼리 보강 (서버 재시작 후 헤더만으로 실패하는 경우 대비)
+    if (!options.method || String(options.method).toUpperCase()==='GET') {
+      url += (url.indexOf('?')>=0 ? '&' : '?') + 'token=' + encodeURIComponent(authToken);
+    }
   }
   if (options.body && !headers["Content-Type"] && typeof options.body === "string") {
     headers["Content-Type"] = "application/json";
@@ -1230,6 +1234,7 @@ let currentUser=null,displayName='',serverCash=0,cash=0,totalRolling=0,initialWi
 let selectedChip=500,authMode='login',currentGame=null;
 let bets={PLAYER:0,BANKER:0,TIE:0,P_PAIR:0,B_PAIR:0,PERFECT_PAIR:0},betsDT={DRAGON:0,TIGER:0,TIE:0},lastBetsBacc=[],lastBetsDT=[];
 let isBettingOpen=false,isBettingOpenDT=false,baccaratLoopRunning=false,dtLoopRunning=false;
+let baccaratLoopGen=0,dtLoopGen=0; // 입장/퇴장 시 증가 → 이전 루프 폐기
 let lastWinner=null,currentCol=0,currentRow=0,roadMatrix={},lastWinnerDT=null,currentColDT=0,currentRowDT=0,roadMatrixDT={};
 let currentDTMulti=2,currentDTSuit='스페이드';const DT_SUITS=[{id:'S',name:'스페이드',sym:'♠'},{id:'H',name:'하트',sym:'♥'},{id:'D',name:'다이아',sym:'♦'},{id:'C',name:'클로버',sym:'♣'}];
 let hlActive=false,hlCurrentCard=null,hlStreak=0,hlPot=0,hlStake=1000;const HL_STAKES=[10,20,30,50,100,200,500,1000,2000,3000,5000,10000,20000,30000,50000];
@@ -1300,15 +1305,15 @@ function refreshChipBars(){
   });
 }
 
-window.onload=async()=>{ setTimeout(function(){ try{ fetchServerPatchNotes(false); }catch(e){ try{ openPatchNotes(false);}catch(e2){} } }, 600);['chip-bar-bacc','chip-bar-dt','chip-bar-rl','chip-bar-bj','chip-bar-dice','chip-bar-crash','chip-bar-plinko','chip-bar-stock','chip-bar-poker'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=chipHTML();});selectedChip=500;refreshChipBars();showDisclaimerIfNeeded();initBigRoadGrid('big-road-grid');initBigRoadGrid('dt-road-grid');const saved=localStorage.getItem('bacc_server_user');if(saved){document.getElementById('username-input').value=saved;await autoLogin(saved);}else document.getElementById('login-overlay').style.display='flex';setInterval(checkNotice,120000);setInterval(function(){fetchDifficulty();},60000);fetchDifficulty();setInterval(function(){if(currentUser)updateServerData(0);},60000);setInterval(refreshMyBalance,90000);setInterval(pollTransferDeposits,30000);setInterval(pollUnreadBadge,60000);setInterval(sendHeartbeat,60000);sendHeartbeat();setTimeout(()=>{if(!localStorage.getItem('seen_reward_notice')){showLocalNotice('🏆 랭킹 보상 안내\n\n총 수익 랭킹 기준으로 보상이 지급됩니다.\n\n🥇 1등 — ₩20,000\n🥈 2등 — ₩10,000\n🥉 3등 — ₩5,000\n\n※ 지급 시점 및 기준은 운영 정책에 따릅니다.\n건전한 플레이 부탁드립니다.');localStorage.setItem('seen_reward_notice','1');}},800);};
+window.onload=async()=>{ setTimeout(function(){ try{ fetchServerPatchNotes(false); }catch(e){ try{ openPatchNotes(false);}catch(e2){} } }, 600);['chip-bar-bacc','chip-bar-dt','chip-bar-rl','chip-bar-bj','chip-bar-dice','chip-bar-crash','chip-bar-plinko','chip-bar-stock','chip-bar-poker'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=chipHTML();});selectedChip=500;refreshChipBars();showDisclaimerIfNeeded();initBigRoadGrid('big-road-grid');initBigRoadGrid('dt-road-grid');const saved=localStorage.getItem('bacc_server_user');if(saved){document.getElementById('username-input').value=saved;await autoLogin(saved);}else document.getElementById('login-overlay').style.display='flex';setInterval(checkNotice,120000);setInterval(function(){fetchDifficulty();},60000);fetchDifficulty();setInterval(pollForceReload,15000);setTimeout(pollForceReload,3000);setInterval(function(){if(currentUser)updateServerData(0);},60000);setInterval(refreshMyBalance,90000);setInterval(pollTransferDeposits,30000);setInterval(pollUnreadBadge,60000);setInterval(sendHeartbeat,60000);sendHeartbeat();setTimeout(()=>{if(!localStorage.getItem('seen_reward_notice')){showLocalNotice('🏆 랭킹 보상 안내\n\n총 수익 랭킹 기준으로 보상이 지급됩니다.\n\n🥇 1등 — ₩20,000\n🥈 2등 — ₩10,000\n🥉 3등 — ₩5,000\n\n※ 지급 시점 및 기준은 운영 정책에 따릅니다.\n건전한 플레이 부탁드립니다.');localStorage.setItem('seen_reward_notice','1');}},800);};
 function showLocalNotice(m){document.getElementById('notice-body-text').innerText=m;document.getElementById('notice-overlay').style.display='flex';}
 function showDisclaimerIfNeeded(){const u=localStorage.getItem('disclaimer_hide_until');if(u&&Date.now()<parseInt(u,10))return;document.getElementById('disclaimer-overlay').style.display='flex';}
 function closeDisclaimer(h){if(h)localStorage.setItem('disclaimer_hide_until',String(Date.now()+3*864e5));document.getElementById('disclaimer-overlay').style.display='none';}
 async function checkNotice(){try{const res=await fetch('/api/notice');if(!res.ok)return;const d=await res.json();if(d&&d.id&&d.id!==lastSeenNoticeId&&d.message){const body=document.getElementById('notice-body-text');const ov=document.getElementById('notice-overlay');const card=ov&&ov.querySelector('.notice-card, .login-card, div');if(body) body.innerText=d.message;if(ov){ov.style.display='flex';if(d.important){ov.style.background='rgba(80,0,0,.75)';if(card){card.style.border='2px solid #f87171';card.style.boxShadow='0 0 40px rgba(248,113,113,.35)';}}else{ov.style.background='';if(card){card.style.border='';card.style.boxShadow='';}}}lastSeenNoticeId=d.id;localStorage.setItem('last_seen_notice_id',d.id);}}catch(e){}}
 function closeNoticePopup(){document.getElementById('notice-overlay').style.display='none';}
 function goToScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));const el=document.getElementById(id);if(el)el.classList.add('active');try{toggleSidebar(false);}catch(e){}try{syncAllCashUI();}catch(e){}}
-function enterGame(g){if(checkSuspendedGate())return;currentGame=g;const hb=document.getElementById('floating-help-btn');if(hb)hb.style.display='block';setTimeout(function(){try{showHelpFor(g);}catch(e){}},600);if(g==='baccarat'){goToScreen('screen-baccarat');baccaratLoopRunning=false;setTimeout(function(){if(currentGame!=='baccarat')return;baccaratLoopRunning=true;initBigRoadGrid('big-road-grid');roadMatrix={};lastWinner=null;currentCol=0;currentRow=0;generateRandomHistory('baccarat');startLiveLoop();},30);}else if(g==='dragontiger'){goToScreen('screen-dragontiger');dtLoopRunning=false;setTimeout(function(){if(currentGame!=='dragontiger')return;dtLoopRunning=true;initBigRoadGrid('dt-road-grid');roadMatrixDT={};lastWinnerDT=null;currentColDT=0;currentRowDT=0;generateRandomHistory('dragontiger');startLiveLoopDT();},30);}else if(g==='highlow'){goToScreen('screen-highlow');resetHighLowUI();}else if(g==='roulette')goToScreen('screen-roulette');else if(g==='blackjack'){goToScreen('screen-blackjack');resetBJ();}else if(g==='slot')goToScreen('screen-slot');else if(g==='dice')goToScreen('screen-dice');else if(g==='crash'){goToScreen('screen-crash');resetCrash();}else if(g==='plinko'){goToScreen('screen-plinko');initPlinkoSlots();}else if(g==='stock'){goToScreen('screen-stock');stockEnter();}else if(g==='poker'){goToScreen('screen-poker');resetPoker();}refreshChipBars();syncAllCashUI();if(typeof cash==='number'&&cash<=0){setTimeout(function(){alert('보유금이 없습니다. 메뉴에서 은행 잔고를 출금한 뒤 플레이하세요.');},200);}}
-function exitToLobby(){currentGame=null;const hb=document.getElementById('floating-help-btn');if(hb)hb.style.display='none';goToScreen('screen-lobby');baccaratLoopRunning=false;dtLoopRunning=false;isBettingOpen=false;window._dealingLock=true;isBettingOpenDT=false;}
+function enterGame(g){if(checkSuspendedGate())return;currentGame=g;const hb=document.getElementById('floating-help-btn');if(hb)hb.style.display='block';setTimeout(function(){try{showHelpFor(g);}catch(e){}},600);if(g==='baccarat'){goToScreen('screen-baccarat');baccaratLoopRunning=false;baccaratLoopGen++;isBettingOpen=false;setTimeout(function(){if(currentGame!=='baccarat')return;initBigRoadGrid('big-road-grid');roadMatrix={};lastWinner=null;currentCol=0;currentRow=0;generateRandomHistory('baccarat');startLiveLoop();},30);}else if(g==='dragontiger'){goToScreen('screen-dragontiger');dtLoopRunning=false;dtLoopGen++;isBettingOpenDT=false;setTimeout(function(){if(currentGame!=='dragontiger')return;initBigRoadGrid('dt-road-grid');roadMatrixDT={};lastWinnerDT=null;currentColDT=0;currentRowDT=0;generateRandomHistory('dragontiger');startLiveLoopDT();},30);}else if(g==='highlow'){goToScreen('screen-highlow');resetHighLowUI();}else if(g==='roulette')goToScreen('screen-roulette');else if(g==='blackjack'){goToScreen('screen-blackjack');resetBJ();}else if(g==='slot')goToScreen('screen-slot');else if(g==='dice')goToScreen('screen-dice');else if(g==='crash'){goToScreen('screen-crash');resetCrash();}else if(g==='plinko'){goToScreen('screen-plinko');initPlinkoSlots();}else if(g==='stock'){goToScreen('screen-stock');stockEnter();}else if(g==='poker'){goToScreen('screen-poker');resetPoker();}refreshChipBars();syncAllCashUI();if(typeof cash==='number'&&cash<=0){setTimeout(function(){alert('보유금이 없습니다. 메뉴에서 은행 잔고를 출금한 뒤 플레이하세요.');},200);}}
+function exitToLobby(){currentGame=null;const hb=document.getElementById('floating-help-btn');if(hb)hb.style.display='none';goToScreen('screen-lobby');baccaratLoopRunning=false;dtLoopRunning=false;baccaratLoopGen++;dtLoopGen++;isBettingOpen=false;isBettingOpenDT=false;window._dealingLock=true;try{setZoneDisabled(true);}catch(e){}try{setZoneDisabledDT(true);}catch(e){}}
 function syncAllCashUI(){
   if(window._syncCashScheduled) return;
   window._syncCashScheduled = true;
@@ -1754,8 +1759,8 @@ function renderRanking(users,tab){
     c.appendChild(item);
   });
 }
-function openAdminPanel(){if(currentUser!=='abcd051410'){alert('권한이 없습니다.');return;}toggleSidebar(false);try{var po=document.getElementById('patch-overlay');if(po)po.style.display='none';}catch(e){}adminPwCache='abcd051410';document.getElementById('admin-login-card').style.display='none';document.getElementById('admin-panel-card').style.display='flex';document.getElementById('admin-modal').style.display='flex';loadAdminUsers();}
-async function loadAdminUsers(){try{const res=await authFetch('/api/admin/users?pw=abcd051410');if(!res.ok){const err=await res.json().catch(()=>({}));alert('유저 목록 실패 ('+res.status+') '+(err.error||''));return;}const users=await res.json();if(!Array.isArray(users)){alert('유저 목록 형식 오류');return;}renderAdminUsers(users,'');}catch(e){console.error(e);alert('유저 목록 서버 오류: '+(e.message||e));}}
+function openAdminPanel(){if(currentUser!=='abcd051410'){alert('권한이 없습니다.');return;}toggleSidebar(false);try{var po=document.getElementById('patch-overlay');if(po)po.style.display='none';}catch(e){}adminPwCache='4455';document.getElementById('admin-login-card').style.display='none';document.getElementById('admin-panel-card').style.display='flex';document.getElementById('admin-modal').style.display='flex';loadAdminUsers();}
+async function loadAdminUsers(){try{const res=await authFetch('/api/admin/users?pw=4455');if(!res.ok){const err=await res.json().catch(()=>({}));alert('유저 목록 실패 ('+res.status+') '+(err.error||''));return;}const users=await res.json();if(!Array.isArray(users)){alert('유저 목록 형식 오류');return;}renderAdminUsers(users,'');}catch(e){console.error(e);alert('유저 목록 서버 오류: '+(e.message||e));}}
 async function verifyAdminPassword(){openAdminPanel();}
 function openAdminAuthModal(){openAdminPanel();}
 function closeAdminModal(){document.getElementById('admin-modal').style.display='none';}
@@ -1772,7 +1777,7 @@ async function adminAddCash(username, _pw, sign){
     // 현재 유저 잔고 조회
     let users=[];
     try{
-      const res=await authFetch('/api/admin/users?pw=abcd051410');
+      const res=await authFetch('/api/admin/users?pw=4455');
       if(res.ok) users=await res.json();
     }catch(e){}
     const u=(Array.isArray(users)?users:[]).find(x=>x.username===username)||{};
@@ -1878,37 +1883,49 @@ function syncSharedHistory(game,st){
 async function fetchTableState(game){try{const res=await fetch('/api/table/state?game='+encodeURIComponent(game));if(!res.ok)return null;return await res.json();}catch(e){return null;}}
 let _baccHandledRound=0;
 async function startLiveLoop(){
-  while(baccaratLoopRunning){
+  const myGen = ++baccaratLoopGen;
+  baccaratLoopRunning = true;
+  const alive = function(){ return baccaratLoopRunning && baccaratLoopGen===myGen && currentGame==='baccarat'; };
+  while(alive()){
     try{
       resetBoard();
       isBettingOpen=true;
       setZoneDisabled(false);
       let t=12;
-      while(t>0&&baccaratLoopRunning){
+      while(t>0 && alive()){
         const cap=document.getElementById('bacc-status-capsule');
         if(cap)cap.innerText='배팅 진행 중 ('+t+'초)';
         if(t<=3)try{sfxTick();}catch(e){}
-        await new Promise(function(r){setTimeout(r,1000);}); // 실제 1초 (빠른모드 무시)
+        await new Promise(function(r){setTimeout(r,1000);});
         t--;
       }
-      if(!baccaratLoopRunning)break;
+      if(!alive())break;
       isBettingOpen=false;
       setZoneDisabled(true);
       const c2=document.getElementById('bacc-status-capsule');
       if(c2)c2.innerText='배팅 마감 - 딜링 중';
       try{sfxLock();}catch(e){}
       await delay(400);
+      if(!alive())break;
       const tb=Object.values(bets).reduce((a,b)=>a+b,0);
       if(tb>0){await updateServerData(tb);updateUIValues();}
+      if(!alive())break;
       await runBaccaratGame(null);
+      if(!alive())break;
       await delay(2800);
     }catch(err){
       console.error('baccarat loop error', err);
       isBettingOpen=false;
+      if(!alive())break;
       const cap=document.getElementById('bacc-status-capsule');
       if(cap)cap.innerText='오류 복구 중...';
       await delay(2000);
     }
+  }
+  // 이 세대 루프만 정리 (새 루프가 이미 돌고 있으면 건드리지 않음)
+  if(baccaratLoopGen===myGen){
+    isBettingOpen=false;
+    try{setZoneDisabled(true);}catch(e){}
   }
 }
 
@@ -1929,7 +1946,7 @@ function shouldBankerDraw(bScore, playerThirdVal){
 }
 
 async function runBaccaratGame(serverPayload){const deck=createDeck(),pBox=document.getElementById('player-card-box'),bBox=document.getElementById('banker-card-box');if(!pBox||!bBox)return;pBox.innerHTML='';bBox.innerHTML='';let pHand,bHand;if(serverPayload&&serverPayload.player&&serverPayload.banker){pHand=serverPayload.player.map(c=>({suit:c.suit,name:c.name,val:c.val}));bHand=serverPayload.banker.map(c=>({suit:c.suit,name:c.name,val:c.val}));}else{pHand=[deck.pop(),deck.pop()];bHand=[deck.pop(),deck.pop()];}const els=[];const initialPairs=[[pHand[0],pBox],[bHand[0],bBox],[pHand[1],pBox],[bHand[1],bBox]];for(const [h,box] of initialPairs){const el=createCardElement(h);box.appendChild(el);els.push(el);await delay(380);}await delay(450);els[0].classList.add('flipped');try{sfxCard();}catch(e){};document.getElementById('score-p').innerText=getScore([pHand[0]]);await delay(900);els[1].classList.add('flipped');try{sfxCard();}catch(e){};document.getElementById('score-b').innerText=getScore([bHand[0]]);await delay(900);els[2].classList.add('flipped');try{sfxCard();}catch(e){};let pScore=getScore([pHand[0],pHand[1]]);document.getElementById('score-p').innerText=pScore;await delay(900);els[3].classList.add('flipped');try{sfxCard();}catch(e){};let bScore=getScore([bHand[0],bHand[1]]);document.getElementById('score-b').innerText=bScore;await delay(900);if(serverPayload&&serverPayload.player){for(let i=2;i<pHand.length;i++){const el=createCardElement(pHand[i]);pBox.appendChild(el);await delay(380);el.classList.add('flipped');try{sfxCard();}catch(e){};pScore=getScore(pHand.slice(0,i+1));document.getElementById('score-p').innerText=pScore;await delay(400);}for(let i=2;i<bHand.length;i++){const el=createCardElement(bHand[i]);bBox.appendChild(el);await delay(380);el.classList.add('flipped');try{sfxCard();}catch(e){};bScore=getScore(bHand.slice(0,i+1));document.getElementById('score-b').innerText=bScore;await delay(400);}pScore=getScore(pHand);bScore=getScore(bHand);}else if(pScore<8&&bScore<8){let p3=null;if(pScore<=5){p3=deck.pop();pHand.push(p3);const el=createCardElement(p3);pBox.appendChild(el);await delay(380);el.classList.add('flipped');try{sfxCard();}catch(e){};pScore=getScore(pHand);document.getElementById('score-p').innerText=pScore;await delay(900);}if(shouldBankerDraw(bScore,p3?p3.val:null)){const b3=deck.pop();bHand.push(b3);const el=createCardElement(b3);bBox.appendChild(el);await delay(380);el.classList.add('flipped');try{sfxCard();}catch(e){};bScore=getScore(bHand);document.getElementById('score-b').innerText=bScore;await delay(900);}}await settleRound(pScore,bScore,pHand,bHand);}
-async function settleRound(pScore,bScore,pHand,bHand){if(window._settleInProgress)return;window._settleInProgress=true;try{let win='TIE';if(pScore>bScore)win='PLAYER';else if(bScore>pScore)win='BANKER';const isPP=pHand[0].name===pHand[1].name,isBP=bHand[0].name===bHand[1].name;const isPerf=(isPP&&pHand[0].suit===pHand[1].suit)||(isBP&&bHand[0].suit===bHand[1].suit);const totalBet=Object.values(bets).reduce((a,b)=>a+b,0);let pay=0;if(win==='PLAYER'&&bets.PLAYER>0)pay+=bets.PLAYER*2;else if(win==='BANKER'&&bets.BANKER>0)pay+=Math.floor(bets.BANKER*1.95);else if(win==='TIE'){if(bets.TIE>0)pay+=bets.TIE*9;pay+=bets.PLAYER+bets.BANKER;}if(isPP&&bets.P_PAIR>0)pay+=bets.P_PAIR*12;if(isBP&&bets.B_PAIR>0)pay+=bets.B_PAIR*12;if(isPerf&&bets.PERFECT_PAIR>0)pay+=bets.PERFECT_PAIR*26;pay=Math.floor(pay);pay=diffPayout(totalBet,pay);const houseDelta=totalBet-pay;if(totalBet>0&&houseDelta){try{await collectHouse(houseDelta,'바카라 · '+(currentUser||''));}catch(e){}}if(totalBet>0){reportMission('play_baccarat');reportMission('play_any');if(pay>totalBet)reportMission('win_any');else if(pay<totalBet)reportLoss(totalBet-pay);}cash=Math.floor(cash+pay);window._settleLock=true;window._localCashGuard=Date.now()+12000;checkBrokeReset();const paidEl=document.getElementById('paid-val');if(paidEl)paidEl.innerText=pay.toLocaleString();syncAllCashUI();updateUIValues();try{recordRoundResult('baccarat',totalBet,pay);snapBets();updateRoadStats();}catch(e){} await safeUpdateServer(totalBet>0?totalBet:0, true);window._settleLock=false;showResultEffect(win,pay-totalBet,totalBet,'baccarat');updateBigRoad(win,true,'baccarat');bets={PLAYER:0,BANKER:0,TIE:0,P_PAIR:0,B_PAIR:0,PERFECT_PAIR:0};lastBetsBacc=[];document.querySelectorAll('#screen-baccarat .chip-placed').forEach(e=>{e.style.display='none';});['PLAYER','BANKER','TIE','P_PAIR','B_PAIR','PERFECT_PAIR'].forEach(k=>{const v=document.getElementById('val-'+k);if(v)v.innerText='0';});}finally{window._settleInProgress=false;window._settleLock=false;window._dealingLock=false;}}
+async function settleRound(pScore,bScore,pHand,bHand){if(window._settleInProgress)return;window._settleInProgress=true;try{let win='TIE';if(pScore>bScore)win='PLAYER';else if(bScore>pScore)win='BANKER';const isPP=pHand[0].name===pHand[1].name,isBP=bHand[0].name===bHand[1].name;const isPerf=(isPP&&pHand[0].suit===pHand[1].suit)||(isBP&&bHand[0].suit===bHand[1].suit);const totalBet=Object.values(bets).reduce((a,b)=>a+b,0);let pay=0;if(win==='PLAYER'&&bets.PLAYER>0)pay+=bets.PLAYER*2;else if(win==='BANKER'&&bets.BANKER>0)pay+=Math.floor(bets.BANKER*1.95);else if(win==='TIE'){if(bets.TIE>0)pay+=bets.TIE*9;pay+=bets.PLAYER+bets.BANKER;}if(isPP&&bets.P_PAIR>0)pay+=bets.P_PAIR*12;if(isBP&&bets.B_PAIR>0)pay+=bets.B_PAIR*12;if(isPerf&&bets.PERFECT_PAIR>0)pay+=bets.PERFECT_PAIR*26;pay=Math.floor(pay);pay=diffPayout(totalBet,pay);const houseDelta=totalBet-pay;if(totalBet>0&&houseDelta){try{await collectHouse(houseDelta,'바카라 · '+(currentUser||''));}catch(e){}}if(totalBet>0){reportMission('play_baccarat');reportMission('play_any');if(pay>totalBet)reportMission('win_any');else if(pay<totalBet)reportLoss(totalBet-pay);}cash=Math.floor(cash+pay);window._settleLock=true;window._localCashGuard=Date.now()+12000;if(pay<totalBet)window._lastLossAt=Date.now();checkBrokeReset();const paidEl=document.getElementById('paid-val');if(paidEl)paidEl.innerText=pay.toLocaleString();syncAllCashUI();updateUIValues();try{recordRoundResult('baccarat',totalBet,pay);snapBets();updateRoadStats();}catch(e){} await safeUpdateServer(totalBet>0?totalBet:0, true);window._settleLock=false;showResultEffect(win,pay-totalBet,totalBet,'baccarat');updateBigRoad(win,true,'baccarat');bets={PLAYER:0,BANKER:0,TIE:0,P_PAIR:0,B_PAIR:0,PERFECT_PAIR:0};lastBetsBacc=[];document.querySelectorAll('#screen-baccarat .chip-placed').forEach(e=>{e.style.display='none';});['PLAYER','BANKER','TIE','P_PAIR','B_PAIR','PERFECT_PAIR'].forEach(k=>{const v=document.getElementById('val-'+k);if(v)v.innerText='0';});}finally{window._settleInProgress=false;window._settleLock=false;window._dealingLock=false;}}
 function updateBigRoad(result,auto,game){const isB=game==='baccarat',gid=isB?'big-road-grid':'dt-road-grid';let lastW=isB?lastWinner:lastWinnerDT,col=isB?currentCol:currentColDT,row=isB?currentRow:currentRowDT,matrix=isB?roadMatrix:roadMatrixDT;if(result==='TIE'){if(lastW!==null){const t=document.getElementById(gid+'_cell_'+col+'_'+row);if(t&&t.firstChild)t.firstChild.classList.add('tie-line');}return;}if(lastW===null){col=0;row=0;}else if(lastW===result){if(row<5&&!matrix[col+'_'+(row+1)])row++;else col++;}else{col++;row=0;while(matrix[col+'_'+row])col++;}lastW=result;matrix[col+'_'+row]={winner:result};if(isB){lastWinner=lastW;currentCol=col;currentRow=row;roadMatrix=matrix;}else{lastWinnerDT=lastW;currentColDT=col;currentRowDT=row;roadMatrixDT=matrix;}const cell=document.getElementById(gid+'_cell_'+col+'_'+row);if(cell){const cir=document.createElement('div');let cls='road-P';if(result==='BANKER')cls='road-B';else if(result==='TIGER')cls='road-Tg';else if(result==='DRAGON')cls='road-D';cir.className='road-circle '+cls;cell.appendChild(cir);if(auto)scrollToLatestRoad(game);}}
 function showResultEffect(win,net,total,game){
   try{if(net>0)sfxWin();else if(net<0)sfxLose();else sfxTie();}catch(e){}
@@ -1996,6 +2013,7 @@ function placeBet(type){
   if(cash<amt)return;
   // 로컬 즉시 반영 (서버 동기화는 라운드 마감 때)
   cash-=amt;
+  window._lastLossAt=Date.now();
   bets[type]=(bets[type]||0)+amt;
   lastBetsBacc.push({type,amt});
   try{sfxBet();}catch(e){}
@@ -2046,7 +2064,10 @@ function resetBoard(){bets={PLAYER:0,BANKER:0,TIE:0,P_PAIR:0,B_PAIR:0,PERFECT_PA
 
 let _dtHandledRound=0;
 async function startLiveLoopDT(){
-  while(dtLoopRunning){
+  const myGen = ++dtLoopGen;
+  dtLoopRunning = true;
+  const alive = function(){ return dtLoopRunning && dtLoopGen===myGen && currentGame==='dragontiger'; };
+  while(alive()){
     try{
     resetBoardDT();
     currentDTMulti=rollDTMultiplier();
@@ -2061,31 +2082,39 @@ async function startLiveLoopDT(){
     isBettingOpenDT=true;
     setZoneDisabledDT(false);
     let t=10;
-    while(t>0&&dtLoopRunning){
-      const c=document.getElementById('dt-status-capsule');
-      if(c)c.innerText='배팅 중 '+t+'초 · '+suitObj.name+' '+currentDTMulti+'배';
+    while(t>0 && alive()){
+      const el=document.getElementById('dt-status-capsule');
+      if(el)el.innerText='배팅 중 '+t+'초 · '+suitObj.name+' '+currentDTMulti+'배';
       if(t<=3)try{sfxTick();}catch(e){}
       await new Promise(function(r){setTimeout(r,1000);});
       t--;
     }
-    if(!dtLoopRunning)break;
+    if(!alive())break;
     isBettingOpenDT=false;
     setZoneDisabledDT(true);
     const c2=document.getElementById('dt-status-capsule');
     if(c2)c2.innerText='배팅 마감 - 카드 오픈';
     try{sfxLock();}catch(e){}
     await delay(400);
+    if(!alive())break;
     const raw=Object.values(betsDT).reduce((a,b)=>a+b,0);
     if(raw>0){checkBrokeReset();await updateServerData(raw);updateUIValues();}
+    if(!alive())break;
     await runDragonTigerGame(null);
+    if(!alive())break;
     await delay(2500);
     }catch(err){
       console.error('dt loop error', err);
       isBettingOpenDT=false;
+      if(!alive())break;
       const cap=document.getElementById('dt-status-capsule');
       if(cap)cap.innerText='오류 복구 중...';
       await delay(2000);
     }
+  }
+  if(dtLoopGen===myGen){
+    isBettingOpenDT=false;
+    try{setZoneDisabledDT(true);}catch(e){}
   }
 }
 async function runDragonTigerGame(serverPayload){const deck=createDeck(),dBox=document.getElementById('dragon-card-box'),tBox=document.getElementById('tiger-card-box');if(!dBox||!tBox)return;dBox.innerHTML='';tBox.innerHTML='';let dC,tC;if(serverPayload&&serverPayload.dragon&&serverPayload.tiger){dC={suit:serverPayload.dragon.suit,name:serverPayload.dragon.name,val:serverPayload.dragon.val};tC={suit:serverPayload.tiger.suit,name:serverPayload.tiger.name,val:serverPayload.tiger.val};}else{dC=deck.pop();tC=deck.pop();}const dEl=createCardElement(dC);dBox.appendChild(dEl);await delay(380);const tEl=createCardElement(tC);tBox.appendChild(tEl);await delay(380);dEl.classList.add('flipped');try{sfxCard();}catch(e){};document.getElementById('score-d').innerText=rankValueFull(dC);await delay(900);tEl.classList.add('flipped');try{sfxCard();}catch(e){};document.getElementById('score-tg').innerText=rankValueFull(tC);await delay(900);await settleRoundDT(dC,tC);}
@@ -2430,12 +2459,14 @@ function applyBalanceProtect(newBank, newGame, u){
   const guard=window._localCashGuard && Date.now()<window._localCashGuard;
   const active=hasActiveGameBets() || !!window._settleLock || !!window._dealingLock || !!crashRunning;
   const localG=Math.floor(cash||0);
+  // 최근 패배 후 로컬이 더 낮은 경우: 서버가 아직 반영 안 됐으면 로컬 유지 후 강제 푸시
+  const recentLoss = window._lastLossAt && (Date.now() - window._lastLossAt) < 25000;
   if(active){
     // 배팅/정산/크래시 진행 중: 게임머니 덮지 않음
+  } else if((guard || recentLoss) && localG < newGame){
+    // 패배/배팅으로 로컬이 더 낮음 → 서버 높은 값으로 복구 금지, 로컬 강제 푸시
+    try{ safeUpdateServer(0, true); }catch(e){}
   } else if(guard && localG !== newGame){
-    // 가드 중 불일치 = 로컬이 최신(당첨/패배 반영)
-    // 서버가 더 높아도(패배 미반영) 로컬 유지 후 강제 푸시 — 꼴린 돈 복구 버그 방지
-    // 서버가 더 낮아도(당첨 미반영) 로컬 유지 후 강제 푸시
     try{ safeUpdateServer(0, true); }catch(e){}
   } else {
     cash=newGame;
@@ -3189,20 +3220,42 @@ document.addEventListener('DOMContentLoaded', () => {
 
 let lastForceReloadId = Number(localStorage.getItem('force_reload_id') || 0);
 let forceReloadRunning=false;
+async function pollForceReload(){
+  if(forceReloadRunning) return;
+  try{
+    const res = await fetch('/api/force_reload', {cache:'no-store'});
+    if(!res.ok) return;
+    const d = await res.json();
+    checkForceReload(d);
+  }catch(e){}
+}
 function checkForceReload(d){
   if(!d||forceReloadRunning) return;
+  // 1) 수동 강제 새로고침 id
   const id = Number(d.force_reload_id || 0);
   if(id > 0 && lastForceReloadId === 0){
     lastForceReloadId = id;
     localStorage.setItem('force_reload_id', String(id));
-    return;
-  }
-  if(id > 0 && id !== lastForceReloadId){
+  } else if(id > 0 && id !== lastForceReloadId){
     forceReloadRunning=true;
     lastForceReloadId = id;
     localStorage.setItem('force_reload_id', String(id));
     const msg = d.force_reload_message || '관리자가 서버를 갱신했습니다.';
     runForceReloadSequence(msg);
+    return;
+  }
+  // 2) 서버 재시작/배포 감지 (boot_id)
+  const boot = String(d.boot_id || '');
+  if(!boot) return;
+  const savedBoot = localStorage.getItem('server_boot_id') || '';
+  if(!savedBoot){
+    localStorage.setItem('server_boot_id', boot);
+    return;
+  }
+  if(boot !== savedBoot){
+    forceReloadRunning=true;
+    localStorage.setItem('server_boot_id', boot);
+    runForceReloadSequence('서버가 업데이트되었습니다. 잠시 후 새로고침됩니다.');
   }
 }
 async function runForceReloadSequence(msg){
@@ -3210,9 +3263,12 @@ async function runForceReloadSequence(msg){
     // 게임 루프 중지
     baccaratLoopRunning=false;
     dtLoopRunning=false;
+    baccaratLoopGen++;
+    dtLoopGen++;
     isBettingOpen=false;
     isBettingOpenDT=false;
   }catch(e){}
+  try{ if(typeof refundOpenBetsToCash==='function') refundOpenBetsToCash(); }catch(e){}
   try{ await flushBalanceToServer(); }catch(e){}
   try{
     if(typeof goToScreen==='function') goToScreen('screen-lobby');
@@ -4049,7 +4105,7 @@ async function fraudRecoverSeed(username, displayName){
 
 async function loadAdminDashboard(){
   try{
-    const res=await authFetch('/api/admin/dashboard?pw=abcd051410');
+    const res=await authFetch('/api/admin/dashboard?pw=4455');
     if(!res.ok)return;
     const d=await res.json();
     const box=document.getElementById('admin-dashboard-box');
