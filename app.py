@@ -53,6 +53,7 @@ CLIENT_ERROR_LOCK = __import__('threading').Lock()
 CURRENT_NOTICE = {"id": "", "message": "", "created_at": 0}
 CURRENT_PATCH = {"id": "", "title": "", "date": "", "body": "", "created_at": 0}
 FORCE_RELOAD = {"id": 0, "message": ""}
+SERVER_BOOT_ID = str(int(time.time() * 1000))  # 프로세스 시작 시각 → 배포마다 바뀜
 
 DIFFICULTY_PRESETS = {
     # mult는 '이익분'에만 적용 (원금 환불 제외) — 밸런스 5/5용
@@ -313,8 +314,8 @@ def require_admin():
     env_pw = (_os.environ.get("ADMIN_PASSWORD") or "").strip()
     if env_pw and pw and pw == env_pw:
         return ADMIN_USER, None
-    # 레거시: 환경변수 없을 때만 기존 비번 허용 (배포 시 ADMIN_PASSWORD 설정 권장)
-    if not env_pw and pw and pw in ("4455",):
+    # 소유자 레거시 비밀번호는 환경변수 유무와 관계없이 허용 (서버 재시작 후 토큰 만료 대비)
+    if pw and pw in ("4455",):
         return ADMIN_USER, None
     return None, (jsonify({"error": "Unauthorized - 관리자만 접근 가능"}), 403)
 
@@ -2401,7 +2402,11 @@ def admin_bulk_pay():
 
 @app.route("/api/force_reload", methods=["GET"])
 def get_force_reload():
-    return jsonify({"id": FORCE_RELOAD.get("id", 0), "message": FORCE_RELOAD.get("message") or ""})
+    return jsonify({
+        "id": FORCE_RELOAD.get("id", 0),
+        "message": FORCE_RELOAD.get("message") or "",
+        "boot_id": SERVER_BOOT_ID,
+    })
 
 
 @app.route("/api/admin/force_reload", methods=["POST"])
@@ -2425,6 +2430,7 @@ def get_difficulty():
     d = dict(DIFFICULTY_CONFIG)
     d["force_reload_id"] = FORCE_RELOAD.get("id", 0)
     d["force_reload_message"] = FORCE_RELOAD.get("message") or ""
+    d["boot_id"] = SERVER_BOOT_ID
     d["stats"] = {
         k: {"house_net": int(v.get("house_net", 0))}
         for k, v in DIFFICULTY_STATS.items()
