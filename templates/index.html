@@ -757,6 +757,8 @@ html,body{height:100%;overflow:hidden;margin:0}
     <span class="sidebar-label">마감 롤링</span>
     <span class="sidebar-value"><span id="rolling-progress-val">0</span> / <span id="rolling-target-val">0</span></span>
   </div>
+  <button type="button" class="sb-btn close-btn" id="sidebar-close-btn" onclick="handleCloseGame()" style="margin-top:2px;background:linear-gradient(135deg,#d97706,#b45309);color:#fff;border:none">마감 (보유금 → 은행)</button>
+  <div id="close-hint" style="font-size:.65rem;color:#9ca3af;margin-top:2px;line-height:1.35"></div>
 
   <div class="sb-section">바로가기</div>
   <div class="sb-grid">
@@ -1379,7 +1381,25 @@ updateUIValues();updateCloseButtonState();syncAllCashUI();{
   }
   alert(msg);
 }}catch(e){alert('서버 통신 오류');}}
-function updateCloseButtonState(){const need=getTierRollNeed();document.querySelectorAll('.close-btn').forEach(b=>{b.disabled=initialWithdraw>0&&currentRolling<need;});}
+function updateCloseButtonState(){
+  var need=getTierRollNeed();
+  var blocked=!!(initialWithdraw>0&&currentRolling<need);
+  var noCash=!(cash>0);
+  document.querySelectorAll('.close-btn').forEach(function(b){
+    b.disabled=blocked||noCash;
+    if(b.id==='sidebar-close-btn'){
+      if(noCash) b.textContent='마감 (보유금 없음)';
+      else if(blocked) b.textContent='마감 (롤링 미달)';
+      else b.textContent='마감 (보유금 → 은행)';
+    }
+  });
+  var hint=document.getElementById('close-hint');
+  if(hint){
+    if(noCash) hint.textContent='보유금이 있을 때 마감할 수 있습니다. 메뉴에서 출금하세요.';
+    else if(blocked) hint.textContent='롤링 ₩'+Math.floor(currentRolling||0).toLocaleString()+' / ₩'+Math.floor(need||0).toLocaleString()+' 필요. 더 플레이하세요.';
+    else hint.textContent='가능 · 세션 수익 ₩'+Math.floor((cash||0)-(initialWithdraw||0)).toLocaleString();
+  }
+}
 function updateUIValues(){try{updateTierUI();}catch(e){}const bc=document.getElementById('bank-cash-val');if(bc)bc.innerText=Math.floor(serverCash||0).toLocaleString();const rp=document.getElementById('rolling-progress-val');if(rp)rp.innerText=Math.floor(currentRolling||0).toLocaleString();const _rt=document.getElementById('rolling-target-val');if(_rt)_rt.innerText=Math.floor(getTierRollNeed()).toLocaleString();try{syncAllCashUI();}catch(e){}}
 let _lastUpdatePayload='';
 let _updateInFlight=false;
