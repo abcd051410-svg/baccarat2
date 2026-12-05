@@ -1962,9 +1962,10 @@ function placeBet(type){
     if(!window._betWarnLock){window._betWarnLock=true;try{alert('PLAYER와 BANKER에는 동시에 배팅할 수 없습니다.');}catch(e){} setTimeout(function(){window._betWarnLock=false;},250);}
     return;
   }
-  if(window._betClickLock)return;
-  window._betClickLock=true;
-  setTimeout(function(){window._betClickLock=false;},30);
+  // 같은 칸 45ms 이내만 차단 (터치+클릭 중복 방지). 연타는 허용.
+  var _now=Date.now();
+  if(window._lastBetTap&&window._lastBetTap.type===type&&(_now-window._lastBetTap.t)<45)return;
+  window._lastBetTap={t:_now,type:type};
   const lim=getTierMaxBet(true);
   let amt=selectedChip==='ALLIN'?Math.min(Math.floor(cash),lim-(bets[type]||0)):Math.floor(Number(selectedChip)||0);
   if(!amt||amt<=0)return;
@@ -2118,6 +2119,10 @@ function placeBetDT(type){
     if(!window._betWarnLock){window._betWarnLock=true;alert('DRAGON과 TIGER에는 동시에 배팅할 수 없습니다.');setTimeout(()=>window._betWarnLock=false,200);}
     return;
   }
+  // 같은 칸 45ms 이내만 차단 (터치+클릭 중복 방지). 연타는 허용.
+  var _now=Date.now();
+  if(window._lastBetTapDT&&window._lastBetTapDT.type===key&&(_now-window._lastBetTapDT.t)<45)return;
+  window._lastBetTapDT={t:_now,type:key};
   const lim=getTierMaxBet(false);
   let amt=selectedChip==='ALLIN'?Math.min(Math.floor(cash),lim-(betsDT[key]||0)):Math.floor(Number(selectedChip)||0);
   if(selectedChip==='ALLIN'){
@@ -2574,6 +2579,12 @@ async function pollTransferDeposits(){
   document.addEventListener('gesturechange',function(e){e.preventDefault();},{passive:false});
   let lastTouchEnd=0;
   document.addEventListener('touchend',function(e){
+    // 배팅 영역·버튼·칩은 연타가 중요하므로 막지 않음
+    var t=e.target;
+    if(t && t.closest && t.closest('.bet-zone,.pair-spot,.chip-btn,.chip-bar,.action-btn,button,a,.lobby-card,.sidebar-btn,.hl-btn,.reset-btn')){
+      lastTouchEnd=Date.now();
+      return;
+    }
     const now=Date.now();
     if(now-lastTouchEnd<=350){e.preventDefault();}
     lastTouchEnd=now;
